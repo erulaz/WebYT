@@ -152,6 +152,16 @@
   const LS_RESOLVED = "webyt.resolved";         // map input -> { channelId, name }
   const LS_SORT = "webyt.sort";
 
+  // Canales precargados por defecto. Se usan solo la primera vez que se abre
+  // la página (si aún no hay nada guardado en este navegador).
+  const DEFAULT_CHANNELS = [
+    "@erulaz",
+    "@ErulazRPG",
+    "@ErulazMH",
+    "@ErulazGTA",
+    "@ErulazPokemon",
+  ];
+
   const PROXIES = [
     { name: "codetabs", build: (url) => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url) },
     { name: "allorigins", build: (url) => "https://api.allorigins.win/raw?url=" + encodeURIComponent(url) },
@@ -170,7 +180,13 @@
   };
 
   function loadChannels(){
-    try { return JSON.parse(localStorage.getItem(LS_CHANNELS)) || []; }
+    const raw = localStorage.getItem(LS_CHANNELS);
+    if (raw === null){
+      // Primera visita en este navegador: sembrar con los canales por defecto.
+      saveChannels(DEFAULT_CHANNELS);
+      return [...DEFAULT_CHANNELS];
+    }
+    try { return JSON.parse(raw) || []; }
     catch { return []; }
   }
   function saveChannels(list){ localStorage.setItem(LS_CHANNELS, JSON.stringify(list)); }
