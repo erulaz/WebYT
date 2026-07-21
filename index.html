@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebYT — Últimos videos de tus canales</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#181b22; --card-hover:#1f232c; --border:#2a2f3a;
+    --text:#eef0f3; --muted:#9aa3b2; --accent:#ff3b3b; --accent-soft:#ff3b3b22;
+    --green:#3ddc84;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f4f5f7; --card:#ffffff; --card-hover:#f0f1f4; --border:#e2e4e9;
+      --text:#14161a; --muted:#5c6472; --accent:#e02323; --accent-soft:#e0232314; --green:#1f9d55; }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh;
+  }
+  header{
+    padding:28px 20px 16px; max-width:1200px; margin:0 auto;
+  }
+  h1{margin:0 0 4px; font-size:1.5rem}
+  header p{margin:0; color:var(--muted); font-size:.9rem}
+
+  .toolbar{
+    max-width:1200px; margin:0 auto; padding:0 20px 20px;
+    display:flex; gap:10px; flex-wrap:wrap; align-items:center;
+  }
+  .toolbar input[type=text]{
+    flex:1; min-width:220px; padding:10px 14px; border-radius:10px;
+    border:1px solid var(--border); background:var(--card); color:var(--text); font-size:.95rem;
+  }
+  button{
+    padding:10px 16px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); font-size:.9rem; cursor:pointer;
+  }
+  button:hover{background:var(--card-hover)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+  button.primary:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.5; cursor:default}
+  select{
+    padding:10px 12px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); font-size:.9rem;
+  }
+
+  .status-bar{max-width:1200px; margin:0 auto; padding:0 20px; color:var(--muted); font-size:.85rem; min-height:20px}
+
+  .grid{
+    max-width:1200px; margin:0 auto; padding:16px 20px 60px;
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:18px;
+  }
+
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:14px; overflow:hidden;
+    display:flex; flex-direction:column; transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .card:hover{transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.18)}
+
+  .thumb-wrap{position:relative; aspect-ratio:16/9; background:#000}
+  .thumb-wrap img{width:100%; height:100%; object-fit:cover; display:block}
+  .thumb-wrap .skeleton{
+    position:absolute; inset:0; background:linear-gradient(90deg,var(--border),var(--card-hover),var(--border));
+    background-size:200% 100%; animation:shimmer 1.4s infinite;
+  }
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+  .card-body{padding:14px 14px 16px; display:flex; flex-direction:column; gap:8px; flex:1}
+  .channel-row{display:flex; align-items:center; justify-content:space-between; gap:8px}
+  .channel-name{font-weight:600; font-size:.85rem; color:var(--muted)}
+  .remove-btn{
+    background:none; border:none; color:var(--muted); font-size:1rem; padding:0 4px; line-height:1;
+  }
+  .remove-btn:hover{color:var(--accent)}
+
+  .video-title{
+    font-size:.95rem; font-weight:600; margin:0; line-height:1.35;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .video-title a{color:var(--text); text-decoration:none}
+  .video-title a:hover{text-decoration:underline}
+
+  .meta-row{display:flex; align-items:center; justify-content:space-between; margin-top:auto; padding-top:6px}
+  .views{font-weight:700; font-size:1.05rem; color:var(--green)}
+  .views-label{font-size:.7rem; color:var(--muted); font-weight:500}
+  .published{font-size:.78rem; color:var(--muted)}
+
+  .card.error .card-body{color:var(--muted)}
+  .error-msg{font-size:.8rem; color:var(--accent)}
+  .retry-btn{align-self:flex-start; margin-top:4px}
+
+  .empty-state{
+    max-width:1200px; margin:60px auto; text-align:center; color:var(--muted); padding:0 20px;
+  }
+  .empty-state h2{color:var(--text); font-size:1.1rem}
+
+  footer{max-width:1200px; margin:0 auto; padding:10px 20px 40px; color:var(--muted); font-size:.75rem; line-height:1.6}
+  footer code{background:var(--card); padding:1px 6px; border-radius:4px; border:1px solid var(--border)}
+
+  details.settings{max-width:1200px; margin:0 auto; padding:0 20px 10px; color:var(--muted); font-size:.82rem}
+  details.settings summary{cursor:pointer; user-select:none}
+  details.settings .settings-body{padding:10px 0 0; display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📺 WebYT</h1>
+  <p>Últimos videos de tus canales de YouTube, con miniatura y vistas actuales.</p>
+</header>
+
+<div class="toolbar">
+  <input type="text" id="channelInput" placeholder="Agrega un canal: @MrBeast, URL o ID de canal" autocomplete="off">
+  <button class="primary" id="addBtn">Agregar canal</button>
+  <select id="sortSelect">
+    <option value="views">Ordenar por vistas</option>
+    <option value="date">Ordenar por más reciente</option>
+    <option value="name">Ordenar por nombre</option>
+  </select>
+  <button id="refreshBtn">🔄 Actualizar todo</button>
+</div>
+
+<div class="status-bar" id="statusBar"></div>
+
+<div id="grid" class="grid"></div>
+
+<div class="empty-state" id="emptyState" hidden>
+  <h2>Aún no tienes canales</h2>
+  <p>Escribe un @handle (ej. <code>@MrBeast</code>), pégalo en el campo de arriba y presiona "Agregar canal".</p>
+</div>
+
+<details class="settings">
+  <summary>⚙️ Ajustes avanzados (proxy CORS)</summary>
+  <div class="settings-body">
+    <span>Este sitio no usa API key: obtiene las vistas leyendo las páginas públicas de YouTube a través de un proxy CORS. Si ves errores de "no se pudo cargar", el proxy puede estar temporalmente caído — se reintenta con uno alterno automáticamente.</span>
+    <button id="clearCacheBtn">Borrar caché de canales</button>
+  </div>
+</details>
+
+<footer>
+  Los datos se guardan solo en tu navegador (localStorage), nadie más los ve.
+  Las vistas se obtienen sin usar la API oficial de YouTube, así que pueden tardar unos segundos o fallar ocasionalmente si YouTube cambia su página o el proxy público está saturado.
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  const LS_CHANNELS = "webyt.channels";        // array of raw user input strings (handles/urls/ids)
+  const LS_RESOLVED = "webyt.resolved";         // map input -> { channelId, name }
+  const LS_SORT = "webyt.sort";
+
+  const PROXIES = [
+    (url) => "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
+    (url) => "https://corsproxy.io/?url=" + encodeURIComponent(url),
+  ];
+
+  const els = {
+    input: document.getElementById("channelInput"),
+    addBtn: document.getElementById("addBtn"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    sortSelect: document.getElementById("sortSelect"),
+    grid: document.getElementById("grid"),
+    empty: document.getElementById("emptyState"),
+    status: document.getElementById("statusBar"),
+    clearCacheBtn: document.getElementById("clearCacheBtn"),
+  };
+
+  function loadChannels(){
+    try { return JSON.parse(localStorage.getItem(LS_CHANNELS)) || []; }
+    catch { return []; }
+  }
+  function saveChannels(list){ localStorage.setItem(LS_CHANNELS, JSON.stringify(list)); }
+
+  function loadResolved(){
+    try { return JSON.parse(localStorage.getItem(LS_RESOLVED)) || {}; }
+    catch { return {}; }
+  }
+  function saveResolved(map){ localStorage.setItem(LS_RESOLVED, JSON.stringify(map)); }
+
+  let channels = loadChannels();
+  let resolvedCache = loadResolved();
+  let currentSort = localStorage.getItem(LS_SORT) || "views";
+  els.sortSelect.value = currentSort;
+
+  // videoData: input -> { state: 'loading'|'ok'|'error', channelName, videoId, title, thumb, views, published, error }
+  let videoData = {};
+
+  function setStatus(msg){ els.status.textContent = msg || ""; }
+
+  async function fetchViaProxy(url){
+    let lastErr;
+    for (const build of PROXIES){
+      try {
+        const res = await fetch(build(url), { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const text = await res.text();
+        if (!text || text.length < 50) throw new Error("respuesta vacía");
+        return text;
+      } catch(e){ lastErr = e; }
+    }
+    throw lastErr || new Error("no se pudo contactar ningún proxy");
+  }
+
+  function normalizeInput(raw){
+    return raw.trim();
+  }
+
+  function inputToChannelUrl(raw){
+    let v = raw.trim();
+    if (/^UC[0-9A-Za-z_-]{22}$/.test(v)) return "https://www.youtube.com/channel/" + v;
+    if (v.startsWith("http")) return v;
+    if (v.startsWith("@")) return "https://www.youtube.com/" + v;
+    return "https://www.youtube.com/@" + v;
+  }
+
+  function decodeEntities(str){
+    const ta = document.createElement("textarea");
+    ta.innerHTML = str;
+    return ta.value;
+  }
+
+  async function resolveChannelId(raw){
+    if (resolvedCache[raw] && resolvedCache[raw].channelId) return resolvedCache[raw];
+
+    let channelId = null;
+    if (/^UC[0-9A-Za-z_-]{22}$/.test(raw.trim())) {
+      channelId = raw.trim();
+    } else {
+      const pageUrl = inputToChannelUrl(raw);
+      const html = await fetchViaProxy(pageUrl);
+      const m = html.match(/"channelId":"(UC[0-9A-Za-z_-]{22})"/);
+      if (!m) throw new Error("no se encontró el canal (revisa el @handle)");
+      channelId = m[1];
+    }
+    const entry = { channelId, name: null };
+    resolvedCache[raw] = entry;
+    saveResolved(resolvedCache);
+    return entry;
+  }
+
+  async function fetchLatestFromRss(channelId){
+    const rssUrl = "https://www.youtube.com/feeds/videos.xml?channel_id=" + channelId;
+    const xmlText = await fetchViaProxy(rssUrl);
+    const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+    if (doc.querySelector("parsererror")) throw new Error("feed inválido");
+
+    const feedTitleEl = doc.getElementsByTagName("title")[0];
+    const channelName = feedTitleEl ? feedTitleEl.textContent : "Canal";
+
+    const entry = doc.getElementsByTagName("entry")[0];
+    if (!entry) throw new Error("el canal no tiene videos públicos");
+
+    const videoId = entry.getElementsByTagName("yt:videoId")[0]?.textContent
+      || entry.getElementsByTagNameNS("*","videoId")[0]?.textContent;
+    const titleEl = entry.getElementsByTagName("title")[0];
+    const title = titleEl ? titleEl.textContent : "(sin título)";
+    const published = entry.getElementsByTagName("published")[0]?.textContent;
+    const thumbEl = entry.getElementsByTagName("media:thumbnail")[0]
+      || entry.getElementsByTagNameNS("*","thumbnail")[0];
+    const thumb = thumbEl ? thumbEl.getAttribute("url") : (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null);
+
+    return { channelName, videoId, title, published, thumb };
+  }
+
+  async function fetchViewCount(videoId){
+    const watchUrl = "https://www.youtube.com/watch?v=" + videoId;
+    const html = await fetchViaProxy(watchUrl);
+    const m = html.match(/"viewCount":"(\d+)"/);
+    if (!m) throw new Error("no se pudo leer el conteo de vistas");
+    return parseInt(m[1], 10);
+  }
+
+  async function loadChannel(raw){
+    videoData[raw] = { state: "loading" };
+    render();
+    try {
+      const { channelId } = await resolveChannelId(raw);
+      const latest = await fetchLatestFromRss(channelId);
+      let views = null;
+      try { views = await fetchViewCount(latest.videoId); }
+      catch(e){ /* views optional-fail: still show the card */ }
+
+      videoData[raw] = {
+        state: "ok",
+        channelName: decodeEntities(latest.channelName),
+        videoId: latest.videoId,
+        title: decodeEntities(latest.title),
+        thumb: latest.thumb,
+        published: latest.published,
+        views,
+      };
+    } catch(e){
+      videoData[raw] = { state: "error", error: e.message || String(e) };
+    }
+    render();
+  }
+
+  function formatViews(n){
+    if (n == null) return "—";
+    try { return new Intl.NumberFormat("es", { notation: "compact", compactDisplay: "short" }).format(n); }
+    catch { return String(n); }
+  }
+
+  function formatRelative(iso){
+    if (!iso) return "";
+    const then = new Date(iso).getTime();
+    if (isNaN(then)) return "";
+    const diffSec = Math.round((then - Date.now()) / 1000);
+    const rtf = new Intl.RelativeTimeFormat("es", { numeric: "auto" });
+    const abs = Math.abs(diffSec);
+    const units = [
+      ["year", 31536000], ["month", 2592000], ["week", 604800],
+      ["day", 86400], ["hour", 3600], ["minute", 60],
+    ];
+    for (const [unit, secs] of units){
+      if (abs >= secs) return rtf.format(Math.round(diffSec / secs), unit);
+    }
+    return rtf.format(diffSec, "second");
+  }
+
+  function sortedChannels(){
+    const list = [...channels];
+    list.sort((a, b) => {
+      const da = videoData[a], db = videoData[b];
+      if (currentSort === "views"){
+        const va = (da && da.state === "ok") ? (da.views ?? -1) : -2;
+        const vb = (db && db.state === "ok") ? (db.views ?? -1) : -2;
+        return vb - va;
+      }
+      if (currentSort === "date"){
+        const ta = (da && da.state === "ok" && da.published) ? new Date(da.published).getTime() : -Infinity;
+        const tb = (db && db.state === "ok" && db.published) ? new Date(db.published).getTime() : -Infinity;
+        return tb - ta;
+      }
+      const na = (da && da.state === "ok") ? da.channelName : a;
+      const nb = (db && db.state === "ok") ? db.channelName : b;
+      return String(na).localeCompare(String(nb));
+    });
+    return list;
+  }
+
+  function render(){
+    els.empty.hidden = channels.length !== 0;
+    els.grid.innerHTML = "";
+
+    for (const raw of sortedChannels()){
+      const data = videoData[raw] || { state: "loading" };
+      const card = document.createElement("div");
+      card.className = "card" + (data.state === "error" ? " error" : "");
+
+      if (data.state === "loading"){
+        card.innerHTML = `
+          <div class="thumb-wrap"><div class="skeleton"></div></div>
+          <div class="card-body">
+            <div class="channel-row">
+              <span class="channel-name">${escapeHtml(raw)}</span>
+              <button class="remove-btn" title="Quitar" data-raw="${escapeAttr(raw)}">✕</button>
+            </div>
+            <p class="video-title">Cargando…</p>
+          </div>`;
+      } else if (data.state === "error"){
+        card.innerHTML = `
+          <div class="thumb-wrap"><div class="skeleton"></div></div>
+          <div class="card-body">
+            <div class="channel-row">
+              <span class="channel-name">${escapeHtml(raw)}</span>
+              <button class="remove-btn" title="Quitar" data-raw="${escapeAttr(raw)}">✕</button>
+            </div>
+            <p class="error-msg">⚠️ ${escapeHtml(data.error)}</p>
+            <button class="retry-btn" data-raw="${escapeAttr(raw)}">Reintentar</button>
+          </div>`;
+      } else {
+        const link = "https://www.youtube.com/watch?v=" + data.videoId;
+        card.innerHTML = `
+          <a class="thumb-wrap" href="${link}" target="_blank" rel="noopener">
+            <img src="${data.thumb}" alt="${escapeAttr(data.title)}" loading="lazy">
+          </a>
+          <div class="card-body">
+            <div class="channel-row">
+              <span class="channel-name">${escapeHtml(data.channelName)}</span>
+              <button class="remove-btn" title="Quitar" data-raw="${escapeAttr(raw)}">✕</button>
+            </div>
+            <p class="video-title"><a href="${link}" target="_blank" rel="noopener">${escapeHtml(data.title)}</a></p>
+            <div class="meta-row">
+              <div>
+                <div class="views">${formatViews(data.views)}</div>
+                <div class="views-label">vistas</div>
+              </div>
+              <span class="published">${escapeHtml(formatRelative(data.published))}</span>
+            </div>
+          </div>`;
+      }
+      els.grid.appendChild(card);
+    }
+
+    els.grid.querySelectorAll(".remove-btn").forEach(btn => {
+      btn.addEventListener("click", () => removeChannel(btn.dataset.raw));
+    });
+    els.grid.querySelectorAll(".retry-btn").forEach(btn => {
+      btn.addEventListener("click", () => loadChannel(btn.dataset.raw));
+    });
+  }
+
+  function escapeHtml(s){
+    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+  function escapeAttr(s){ return escapeHtml(s); }
+
+  function addChannel(){
+    const raw = normalizeInput(els.input.value);
+    if (!raw) return;
+    if (channels.includes(raw)){ setStatus("Ese canal ya está en tu lista."); return; }
+    channels.push(raw);
+    saveChannels(channels);
+    els.input.value = "";
+    setStatus("");
+    loadChannel(raw);
+  }
+
+  function removeChannel(raw){
+    channels = channels.filter(c => c !== raw);
+    delete videoData[raw];
+    saveChannels(channels);
+    render();
+  }
+
+  function refreshAll(){
+    if (channels.length === 0) return;
+    setStatus("Actualizando " + channels.length + " canal(es)…");
+    Promise.allSettled(channels.map(loadChannel)).then(() => setStatus(""));
+  }
+
+  els.addBtn.addEventListener("click", addChannel);
+  els.input.addEventListener("keydown", e => { if (e.key === "Enter") addChannel(); });
+  els.refreshBtn.addEventListener("click", refreshAll);
+  els.sortSelect.addEventListener("change", () => {
+    currentSort = els.sortSelect.value;
+    localStorage.setItem(LS_SORT, currentSort);
+    render();
+  });
+  els.clearCacheBtn.addEventListener("click", () => {
+    resolvedCache = {};
+    saveResolved(resolvedCache);
+    setStatus("Caché de canales borrada. Actualiza para re-resolver los @handles.");
+  });
+
+  // initial load
+  render();
+  if (channels.length) refreshAll();
+})();
+</script>
+
+</body>
+</html>
