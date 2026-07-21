@@ -153,8 +153,9 @@
   const LS_SORT = "webyt.sort";
 
   const PROXIES = [
-    (url) => "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
-    (url) => "https://corsproxy.io/?url=" + encodeURIComponent(url),
+    { name: "codetabs", build: (url) => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url) },
+    { name: "allorigins", build: (url) => "https://api.allorigins.win/raw?url=" + encodeURIComponent(url) },
+    { name: "corsproxy", build: (url) => "https://corsproxy.io/?url=" + encodeURIComponent(url) },
   ];
 
   const els = {
@@ -191,17 +192,17 @@
   function setStatus(msg){ els.status.textContent = msg || ""; }
 
   async function fetchViaProxy(url){
-    let lastErr;
-    for (const build of PROXIES){
+    const failures = [];
+    for (const proxy of PROXIES){
       try {
-        const res = await fetch(build(url), { cache: "no-store" });
+        const res = await fetch(proxy.build(url), { cache: "no-store" });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const text = await res.text();
         if (!text || text.length < 50) throw new Error("respuesta vacía");
         return text;
-      } catch(e){ lastErr = e; }
+      } catch(e){ failures.push(proxy.name + ": " + (e.message || e)); }
     }
-    throw lastErr || new Error("no se pudo contactar ningún proxy");
+    throw new Error(failures.join(" · "));
   }
 
   function normalizeInput(raw){
