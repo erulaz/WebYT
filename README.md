@@ -34,3 +34,11 @@ Si en algún momento consigues una **YouTube Data API key** (gratis en Google Cl
 ## Privacidad
 
 Ningún dato se envía a un servidor propio: tu lista de canales vive solo en tu navegador (`localStorage`). Las llamadas de red van directo a YouTube (vía el proxy CORS) y no pasan por ningún backend intermedio de esta app.
+
+## Descargar videos (`descargar.html`)
+
+Página adicional para descargar un video de YouTube para **uso personal**. Igual que el resto de WebYT, es un archivo estático sin backend propio: le pide a un servidor de conversión compatible con la [API de cobalt](https://cobalt.tools) (proyecto open-source) que prepare el archivo, y el navegador dispara la descarga desde ahí.
+
+1. Abre `descargar.html`, pega el link del video, elige formato/calidad y presiona **Descargar**.
+2. Por defecto usa la instancia pública oficial de cobalt (`https://api.cobalt.tools`). Si en algún momento esa instancia pide autenticación o está caída, puedes generar una API key en cobalt.tools, o apuntar a otra instancia (incluyendo una propia, self-hosted) desde **⚙️ Ajustes avanzados**.
+3. Respeta siempre los derechos de autor y los términos de servicio de YouTube — esto es para guardar contenido propio o de uso personal, no para redistribuir.

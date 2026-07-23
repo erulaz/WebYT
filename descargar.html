@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebYT — Descargar video</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#181b22; --card-hover:#1f232c; --border:#2a2f3a;
+    --text:#eef0f3; --muted:#9aa3b2; --accent:#ff3b3b; --accent-soft:#ff3b3b22;
+    --green:#3ddc84;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f4f5f7; --card:#ffffff; --card-hover:#f0f1f4; --border:#e2e4e9;
+      --text:#14161a; --muted:#5c6472; --accent:#e02323; --accent-soft:#e0232314; --green:#1f9d55; }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh;
+  }
+  header{ padding:28px 20px 16px; max-width:720px; margin:0 auto; }
+  header .back{ display:inline-block; margin-bottom:10px; color:var(--muted); font-size:.85rem; text-decoration:none }
+  header .back:hover{ color:var(--text) }
+  h1{margin:0 0 4px; font-size:1.5rem}
+  header p{margin:0; color:var(--muted); font-size:.9rem}
+
+  main{ max-width:720px; margin:0 auto; padding:0 20px 60px; }
+
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:20px; margin-top:18px;
+  }
+
+  label{ display:block; font-size:.85rem; color:var(--muted); margin-bottom:6px; }
+  input[type=text], input[type=password], select{
+    width:100%; padding:10px 14px; border-radius:10px;
+    border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:.95rem;
+  }
+  .row{ display:flex; gap:12px; flex-wrap:wrap; margin-top:14px; }
+  .row > div{ flex:1; min-width:160px; }
+
+  button{
+    padding:11px 18px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card-hover); color:var(--text); font-size:.9rem; cursor:pointer;
+  }
+  button:hover{background:var(--card-hover); filter:brightness(1.1)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; width:100%; margin-top:16px; padding:13px; font-weight:600}
+  button.primary:hover{filter:brightness(1.08)}
+  button.primary:disabled{opacity:.5; cursor:default}
+
+  .result{ margin-top:16px; padding:14px; border-radius:10px; font-size:.9rem; display:none; }
+  .result.ok{ display:block; background:var(--accent-soft); border:1px solid var(--green); }
+  .result.err{ display:block; background:var(--accent-soft); border:1px solid var(--accent); color:var(--text); }
+  .result a.dl{ display:inline-block; margin-top:8px; color:var(--green); font-weight:600; text-decoration:none; }
+  .result a.dl:hover{ text-decoration:underline; }
+
+  .picker-item{ display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--border); }
+  .picker-item:first-child{ border-top:none; }
+  .picker-item img{ width:64px; height:36px; object-fit:cover; border-radius:6px; background:#000; }
+
+  details.settings{ margin-top:18px; color:var(--muted); font-size:.85rem; }
+  details.settings summary{ cursor:pointer; user-select:none; }
+  details.settings .settings-body{ padding:12px 0 0; display:flex; flex-direction:column; gap:10px; }
+
+  footer{ color:var(--muted); font-size:.75rem; line-height:1.6; margin-top:24px; }
+  footer code{ background:var(--card); padding:1px 6px; border-radius:4px; border:1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="index.html">&larr; Volver al dashboard</a>
+  <h1>⬇️ Descargar video</h1>
+  <p>Pega el link de un video de YouTube y descárgalo para uso personal.</p>
+</header>
+
+<main>
+  <div class="card">
+    <label for="urlInput">Link del video</label>
+    <input type="text" id="urlInput" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+
+    <div class="row">
+      <div>
+        <label for="modeSelect">Formato</label>
+        <select id="modeSelect">
+          <option value="auto">Video + audio (mejor calidad)</option>
+          <option value="mute">Solo video (sin audio)</option>
+          <option value="audio">Solo audio</option>
+        </select>
+      </div>
+      <div>
+        <label for="qualitySelect">Calidad de video</label>
+        <select id="qualitySelect">
+          <option value="max">Máxima disponible</option>
+          <option value="2160">2160p (4K)</option>
+          <option value="1440">1440p</option>
+          <option value="1080" selected>1080p</option>
+          <option value="720">720p</option>
+          <option value="480">480p</option>
+          <option value="360">360p</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="primary" id="downloadBtn">Descargar</button>
+
+    <div class="result" id="result"></div>
+
+    <details class="settings">
+      <summary>⚙️ Ajustes avanzados (servidor de conversión)</summary>
+      <div class="settings-body">
+        <span>
+          Esta página no descarga videos por sí sola: le pide a un servidor compatible con la
+          API de <a href="https://cobalt.tools" target="_blank" rel="noopener">cobalt</a> (proyecto
+          open-source) que prepare el archivo. Por defecto usa la instancia pública oficial.
+          Si te bloquea o pide autenticación, puedes generar una API key en cobalt.tools o usar
+          tu propia instancia self-hosted y pegarla aquí.
+        </span>
+        <div>
+          <label for="apiBaseInput">URL de la API</label>
+          <input type="text" id="apiBaseInput" placeholder="https://api.cobalt.tools">
+        </div>
+        <div>
+          <label for="apiKeyInput">API key (opcional)</label>
+          <input type="password" id="apiKeyInput" placeholder="Solo si tu instancia la requiere">
+        </div>
+        <div>
+          <button id="saveSettingsBtn">Guardar ajustes</button>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <footer>
+    Uso personal solamente: respeta los derechos de autor y los términos de servicio de YouTube.
+    Ningún dato se guarda en un servidor propio de WebYT — el link se procesa directamente contra
+    el servidor de conversión configurado arriba. Los ajustes se guardan solo en tu navegador
+    (<code>localStorage</code>).
+  </footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  const LS_API_BASE = "webyt.dl.apiBase";
+  const LS_API_KEY = "webyt.dl.apiKey";
+  const DEFAULT_API_BASE = "https://api.cobalt.tools";
+
+  const els = {
+    url: document.getElementById("urlInput"),
+    mode: document.getElementById("modeSelect"),
+    quality: document.getElementById("qualitySelect"),
+    btn: document.getElementById("downloadBtn"),
+    result: document.getElementById("result"),
+    apiBase: document.getElementById("apiBaseInput"),
+    apiKey: document.getElementById("apiKeyInput"),
+    saveSettings: document.getElementById("saveSettingsBtn"),
+  };
+
+  function getApiBase(){
+    return (localStorage.getItem(LS_API_BASE) || DEFAULT_API_BASE).replace(/\/+$/, "");
+  }
+  function getApiKey(){ return localStorage.getItem(LS_API_KEY) || ""; }
+
+  els.apiBase.value = getApiBase();
+  els.apiKey.value = getApiKey();
+
+  els.saveSettings.addEventListener("click", () => {
+    const base = els.apiBase.value.trim() || DEFAULT_API_BASE;
+    localStorage.setItem(LS_API_BASE, base);
+    localStorage.setItem(LS_API_KEY, els.apiKey.value.trim());
+    showResult("ok", "Ajustes guardados.");
+  });
+
+  function showResult(kind, html){
+    els.result.className = "result " + kind;
+    els.result.innerHTML = html;
+  }
+  function clearResult(){
+    els.result.className = "result";
+    els.result.innerHTML = "";
+  }
+
+  function escapeHtml(s){
+    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  function triggerDownload(url){
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  async function startDownload(){
+    const url = els.url.value.trim();
+    if (!url){ showResult("err", "Pega un link de YouTube primero."); return; }
+
+    els.btn.disabled = true;
+    els.btn.textContent = "Procesando…";
+    clearResult();
+
+    const payload = {
+      url,
+      downloadMode: els.mode.value,
+      videoQuality: els.quality.value,
+      audioFormat: "mp3",
+      filenameStyle: "pretty",
+    };
+
+    const headers = { "Accept": "application/json", "Content-Type": "application/json" };
+    const apiKey = getApiKey();
+    if (apiKey) headers["Authorization"] = "Api-Key " + apiKey;
+
+    try {
+      const res = await fetch(getApiBase() + "/", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => null);
+      if (!data) throw new Error("respuesta inválida del servidor (" + res.status + ")");
+
+      if (data.status === "error"){
+        const code = data.error && data.error.code ? data.error.code : "desconocido";
+        throw new Error("el servidor rechazó la solicitud (" + code + ")");
+      }
+
+      if (data.status === "picker" && Array.isArray(data.picker)){
+        let html = "Este link tiene varios elementos, elige cuál descargar:";
+        html += data.picker.map((item, i) => `
+          <div class="picker-item">
+            ${item.thumb ? `<img src="${escapeHtml(item.thumb)}" alt="">` : ""}
+            <button data-url="${escapeHtml(item.url)}">Descargar #${i + 1}</button>
+          </div>`).join("");
+        showResult("ok", html);
+        els.result.querySelectorAll("button[data-url]").forEach(btn => {
+          btn.addEventListener("click", () => triggerDownload(btn.dataset.url));
+        });
+        return;
+      }
+
+      if ((data.status === "redirect" || data.status === "tunnel" || data.status === "stream") && data.url){
+        triggerDownload(data.url);
+        showResult("ok", `Descarga iniciada. Si no comenzó automáticamente, <a class="dl" href="${escapeHtml(data.url)}" target="_blank" rel="noopener">haz clic aquí</a>.`);
+        return;
+      }
+
+      throw new Error("respuesta inesperada del servidor: " + JSON.stringify(data));
+    } catch(e){
+      showResult("err", "⚠️ No se pudo procesar el video: " + escapeHtml(e.message || String(e)) +
+        "<br>Revisa el link, o si el problema persiste, prueba cambiando la URL de la API / agregando una API key en Ajustes avanzados.");
+    } finally {
+      els.btn.disabled = false;
+      els.btn.textContent = "Descargar";
+    }
+  }
+
+  els.btn.addEventListener("click", startDownload);
+  els.url.addEventListener("keydown", e => { if (e.key === "Enter") startDownload(); });
+})();
+</script>
+
+</body>
+</html>
